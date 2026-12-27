@@ -1,6 +1,22 @@
-# VivaBot
+# VivaBot · Project viva practice
 
-VivaBot helps students practise project vivas using questions grounded in their uploaded project report. It is a Django application with Django REST Framework endpoints, server-rendered templates, SQLite development storage, and server-side Google Gemini calls.
+[Open VivaBot](https://vivabot-yn83.onrender.com/) · [Local setup](#run-locally) · [REST API](#rest-api) · [Tests](#run-checks-and-tests)
+
+VivaBot turns a student’s project report into a practice oral exam. Students answer one question at a time, read feedback and revisit past attempts to see where their explanations need work.
+
+**Python · Django · Django REST Framework · SQLite · Google Gemini**
+
+### Try a practice session
+
+Use a short, non-confidential sample report. For example, describe a slow API endpoint, what you measured and the change you tested. Choose a difficulty, answer the questions, then open **History** to review your results. The demo may take a moment to start.
+
+### Inside the backend
+
+| Step | What Django does |
+| --- | --- |
+| Upload | Extracts text from a PDF, TXT or DOCX file and checks project ownership before serving downloads. |
+| Practice | Sends a limited amount of project text to Gemini from the server and saves the questions for the session. |
+| Review | Stores each evaluation so the student can review earlier answers after finishing the viva. |
 
 ## Requirements
 
