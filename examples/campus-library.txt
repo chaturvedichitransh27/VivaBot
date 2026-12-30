@@ -1,0 +1,19 @@
+Campus Library
+Fictional project report for viva practice
+
+Problem
+Two students sometimes reserved the last available copy of a book at the same time. Each saw the book as available before either request saved a reservation.
+
+Implementation
+The web application uses Python, Django and PostgreSQL. A title can have many physical copies. Each copy has its own identifier and availability status. A reservation records a student, a copy and an expiry time.
+
+When the student selects Reserve, the server opens a database transaction and locks the selected copy row. It checks availability again after acquiring the lock. If the copy is free, the server creates a reservation, marks the copy as held and commits both changes together. The second request must wait, then it sees that the copy is held. The server returns a conflict and asks the student to try another copy.
+
+Trade-off
+Locking a copy can increase the wait for a popular book. Students reserving different copies can still proceed independently. A background job releases expired holds. It checks the current reservation state under the same lock so it cannot release a copy that was already checked out.
+
+Verification
+A concurrency test starts two requests for the same copy and expects one successful reservation and one conflict. Another test simulates a failure after inserting the reservation and checks that the transaction rolls back. A third test runs the expiry job twice and checks that the copy is released only once.
+
+Limitations
+The prototype has no waiting list. The team would next measure the delay between a hold expiring and the copy becoming available.

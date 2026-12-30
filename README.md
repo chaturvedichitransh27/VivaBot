@@ -1,63 +1,80 @@
 # VivaBot · Project viva practice
 
-[Open VivaBot](https://vivabot-yn83.onrender.com/) · [Local setup](#run-locally) · [REST API](#rest-api) · [Tests](#run-checks-and-tests)
+[Open VivaBot](https://vivabot-yn83.onrender.com/) · [Sample report](#sample-report) · [Local setup](#run-locally) · [REST API](#rest-api) · [Tests](#run-checks-and-tests)
 
-VivaBot turns a student’s project report into a practice oral exam. Students answer one question at a time, read feedback and revisit past attempts to see where their explanations need work.
+VivaBot turns a student’s project report into a practice oral exam. Answer questions one at a time, read feedback and revisit past attempts to see which explanations need work.
 
-**Python · Django · Django REST Framework · SQLite · Google Gemini**
+**Python · Django REST Framework · SQLite or PostgreSQL · Gemini**  
+This repository is a fork of [Aahana Singh’s VivaBot](https://github.com/aahanasingh819-collab/VivaBot).
 
-### Try a practice session
+## Sample report
 
-Use a short, non-confidential sample report. For example, describe a slow API endpoint, what you measured and the change you tested. Choose a difficulty, answer the questions, then open **History** to review your results. The demo may take a moment to start.
+Try [this fictional report](examples/campus-library.txt) instead of uploading coursework. Download the raw file or save its text as `campus-library.txt`. The hosted service may take a minute to wake up.
 
-### Inside the backend
+1. [Open VivaBot](https://vivabot-yn83.onrender.com/) and choose **Get started**. Sign in if you already have an account.
+2. Add a project named **Campus Library**. Describe it as a reservation system for shared books. Enter **Python, Django, PostgreSQL** and upload the TXT file.
+3. Choose a difficulty and start a viva. Can you explain why checking availability before saving a reservation is risky when two students click at once?
+4. Finish the session and open **History**. Compare your answers with the feedback. Generated questions vary between runs.
 
-| Step | What Django does |
+**Before uploading anything**, remember that the app stores extracted text. During a viva it sends the project details and a bounded excerpt to Gemini. Evaluation also sends the answer. Use fictional material without personal data, private code or credentials.
+
+## Inside the backend
+
+| Step | Code to inspect |
 | --- | --- |
-| Upload | Extracts text from a PDF, TXT or DOCX file and checks project ownership before serving downloads. |
-| Practice | Sends a limited amount of project text to Gemini from the server and saves the questions for the session. |
-| Review | Stores each evaluation so the student can review earlier answers after finishing the viva. |
-
-## Requirements
-
-- Python 3.10 or newer
-- A Google AI Studio API key for real question generation and answer evaluation
+| Upload | [Document parser](projects/services/document_parser.py) reads UTF-8 TXT, text-based PDF or DOCX. [Validation](projects/validators.py) limits the upload to 10 MB. |
+| Practice | [Gemini integration](viva/services/gemini_service.py) limits report context to 28,000 characters and validates a set of 8–12 questions. |
+| Review | [Session service](viva/services/viva_service.py) saves answers and evaluations. [API tests](api/tests.py) cover repeat submissions and access by other accounts. |
 
 ## Run locally
 
-```bash
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-cp .env.example .env
+Use Git and Python 3.12, as in [CI](.github/workflows/django.yml). Pick one platform in a fresh shell. Leave `DATABASE_URL` unset for SQLite. No API key is needed to run the tests.
+
+#### Windows PowerShell
+
+```powershell
+git clone https://github.com/chaturvedichitransh27/VivaBot.git
+cd VivaBot
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
 ```
 
-Generate a local Django signing key and place it in `.env` as `SESSION_SECRET`:
+#### macOS or Linux
 
 ```bash
+git clone https://github.com/chaturvedichitransh27/VivaBot.git
+cd VivaBot
+python3.12 -m venv .venv
+source .venv/bin/activate
+```
+
+#### Both platforms
+
+```sh
+python -m pip install -r requirements.txt
 python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
 ```
 
-Set `GOOGLE_API_KEY` in `.env` for local development. Do not commit `.env`; the repository ignores it. In Replit, configure `GOOGLE_API_KEY` and `SESSION_SECRET` using Replit Secrets instead. Neither value is sent to the browser.
+Create a local `.env` next to `manage.py` using [the example](.env.example). Preserve any existing file. Use the generated value for `SESSION_SECRET`, set `DJANGO_DEBUG=true` for local work and leave `GOOGLE_API_KEY` empty for tests. To generate real questions or evaluate answers, supply a valid Gemini key and restart Django. Keep the file private.
 
-Initialize the SQLite database and start the app:
-
-```bash
+```sh
+python manage.py check
 python manage.py migrate
-python manage.py createsuperuser
-python manage.py runserver 0.0.0.0:8000
+python manage.py runserver 127.0.0.1:8000
 ```
 
-Open the site at `http://127.0.0.1:8000/`. In Replit, use the VivaBot web preview. Development media files are stored in the ignored `media/` directory.
+Open [VivaBot locally](http://127.0.0.1:8000/) and register a student account. No superuser is required. Uploads go into the ignored `media/` directory.
 
 ## Run checks and tests
 
-```bash
-python manage.py check
+Stop the server with Ctrl+C. To verify a complete session without a live model, run the first command. The second command runs the full suite.
+
+```sh
+python manage.py test api.tests.VivaFlowTests.test_full_viva_flow_saves_questions_answers_and_final_result
 python manage.py test
 ```
 
-The tests mock Gemini responses and do not call the live API. To use a different Gemini model, set `GEMINI_MODEL`; the default is `gemini-2.5-flash`.
+The tests mock model responses. For a scanned PDF with no readable text, export a text-based version or use UTF-8 TXT. For a missing-key error, check the backend environment and restart Django.
 
 ## Student workflow
 
@@ -85,13 +102,13 @@ The API uses Django session authentication and CSRF protection. Private routes r
 - `GET /vivabot-api/vivas/<id>/result/` — completed sessions only
 - `POST /vivabot-api/questions/<id>/answer/`
 
-Project creation expects multipart form data with `title`, `description`, and `report_file`; `technologies_used` is optional. Answer submission expects JSON such as `{"answer_text":"..."}`.
+Project creation expects multipart form data with `title`, `description`, and `report_file`. The `technologies_used` field is optional. Answer submission expects JSON such as `{"answer_text":"..."}`.
 
 ## Configuration and security
 
 - Replit uses the `SESSION_SECRET` and `GOOGLE_API_KEY` secrets for Django signing and Gemini access.
-- Local development can use `.env`; use `.env.example` as a variable-name reference only.
+- Local development can use `.env`. Use `.env.example` as a variable-name reference only.
 - `DJANGO_DEBUG` defaults to `false`. Set it to `true` only for local development.
-- Production hosts can be specified through `ALLOWED_HOSTS`; Replit host environment values are also recognized.
-- Gemini credentials are used only by `viva/services/gemini_service.py`.
+- Production hosts can be specified through `ALLOWED_HOSTS`. Replit host environment values are also recognized.
+- [Gemini settings](config/settings.py) read `GOOGLE_API_KEY`, `GEMINI_MODEL` and `GEMINI_FALLBACK_MODEL` on the server.
 - If the Gemini key is missing or a response is invalid, VivaBot displays a controlled error and does not save partial questions or evaluations.
